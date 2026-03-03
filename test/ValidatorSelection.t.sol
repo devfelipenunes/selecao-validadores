@@ -4,6 +4,7 @@ pragma solidity ^0.8.13;
 import {Test, Vm, console, stdStorage, StdStorage} from "lib/forge-std/src/Test.sol";
 import {Upgrades} from "lib/openzeppelin-foundry-upgrades/src/Upgrades.sol";
 import {ValidatorSelection} from "src/ValidatorSelection.sol";
+import {IAdminProxy} from "src/interfaces/IAdminProxy.sol";
 import {AdminMock} from "test/mocks/AdminMock.sol";
 import {GovernanceMock} from "test/mocks/GovernanceMock.sol";
 import {NodeRulesV2Mock} from "test/mocks/NodeRulesV2Mock.sol";
@@ -28,7 +29,7 @@ contract ValidatorSelectionTest is Test {
     Vm.Wallet validator5 = vm.createWallet(5);
 
     uint256 public initialNextSelectionBlock = 10;
-    uint256 public initialBlocksBetweenSelection = 2;
+    uint256 public initialBlocksBetweenSelection = 10;
     uint256 public initialBlocksWithoutProposeThreshold = 10;
     uint256 public constant MIN_BLOCKS_BETWEEN_SELECTION = 10;
 
@@ -52,12 +53,14 @@ contract ValidatorSelectionTest is Test {
         initialElegibleValidators[3] = validator4.addr;
         initialElegibleValidators[4] = validator5.addr;
 
+        governanceMock = new GovernanceMock(address(this));
+        
         proxyContractAddress = Upgrades.deployUUPSProxy(
             "ValidatorSelection.sol",
             abi.encodeCall(
                 ValidatorSelection.initialize,
                 (
-                    adminMock,
+                    IAdminProxy(address(governanceMock)),
                     accountRulesMock,
                     nodeRulesMock,
                     initialElegibleValidators,
@@ -73,7 +76,7 @@ contract ValidatorSelectionTest is Test {
         address validatorSelectionImplementationAddress =
             address(uint160(uint256(vm.load(proxyContractAddress, implSlot))));
 
-        governanceMock = new GovernanceMock(address(proxyContractAddress));
+        governanceMock.setTarget(address(proxyContractAddress));
         vm.prank(address(governanceMock));
         adminMock.addAdmin(address(governanceMock));
 
